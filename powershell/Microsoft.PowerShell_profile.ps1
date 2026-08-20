@@ -58,8 +58,11 @@ if (Get-Command eza -ErrorAction SilentlyContinue) {
 Import-Module Terminal-Icons -ErrorAction SilentlyContinue
 
 # --- Búsqueda difusa: Ctrl+T busca archivos, Ctrl+R busca en el historial ---
-if (Get-Module -ListAvailable PSFzf) {
-    Import-Module PSFzf
+# Se intenta importar directo: Get-Module -ListAvailable escanea TODO el
+# PSModulePath en disco solo para chequear existencia, mucho más caro que
+# dejar que Import-Module resuelva el módulo puntual y falle en silencio.
+Import-Module PSFzf -ErrorAction SilentlyContinue
+if (Get-Module PSFzf) {
     Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
 }
 
