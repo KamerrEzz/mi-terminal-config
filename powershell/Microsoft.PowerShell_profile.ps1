@@ -1,9 +1,50 @@
+# --- Cache de inicialización de herramientas externas ---
+# oh-my-posh/zoxide/carapace generan su script de init spawneando un proceso
+# en cada apertura de terminal. Lo cacheamos a disco y solo lo regeneramos
+# cuando cambia la versión de la herramienta (o, para oh-my-posh, el tema).
+function Invoke-CachedInit {
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$CacheKey,
+        [Parameter(Mandatory)][scriptblock]$Generator
+    )
+    $cacheDir = Join-Path $env:LOCALAPPDATA 'mi-terminal-config\cache'
+    if (-not (Test-Path $cacheDir)) {
+        New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null
+    }
+    $scriptFile = Join-Path $cacheDir "$Name.ps1"
+    $keyFile = Join-Path $cacheDir "$Name.key"
+
+    $cachedKey = if (Test-Path $keyFile) { Get-Content $keyFile -Raw } else { $null }
+    if ($cachedKey -ne $CacheKey -or -not (Test-Path $scriptFile)) {
+        & $Generator | Out-String | Set-Content -Path $scriptFile -Encoding utf8NoBOM
+        Set-Content -Path $keyFile -Value $CacheKey -Encoding utf8NoBOM
+    }
+
+    Invoke-Expression (Get-Content $scriptFile -Raw)
+}
+
+# Clave de cache a partir de la fecha de modificación + tamaño del binario:
+# una lectura de sistema de archivos, no un "--version" que spawnea un proceso
+# en cada arranque (eso volvería a pagar el costo que la cache buscaba evitar).
+function Get-BinaryCacheKey {
+    param([Parameter(Mandatory)][string]$Path)
+    $item = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+    if ($item) { "$($item.LastWriteTimeUtc.Ticks)|$($item.Length)" } else { $Path }
+}
+
 # --- Prompt (Oh My Posh, tema Tokyo Night custom con soporte pnpm/node/git) ---
-oh-my-posh init pwsh --config (Join-Path $PSScriptRoot 'tokyonight-custom.omp.json') | Invoke-Expression
+$ompCmd = Get-Command oh-my-posh -ErrorAction SilentlyContinue
+if ($ompCmd) {
+    $ompConfig = Join-Path $PSScriptRoot 'tokyonight-custom.omp.json'
+    $ompKey = "$(Get-BinaryCacheKey $ompCmd.Source)|$((Get-Item $ompConfig).LastWriteTimeUtc.Ticks)"
+    Invoke-CachedInit -Name 'oh-my-posh' -CacheKey $ompKey -Generator { oh-my-posh init pwsh --config $ompConfig }
+}
 
 # --- Navegación inteligente entre carpetas (zoxide: "z <parte-del-nombre>") ---
-if (Get-Command zoxide -ErrorAction SilentlyContinue) {
-    Invoke-Expression (& { (zoxide init powershell | Out-String) })
+$zoxideCmd = Get-Command zoxide -ErrorAction SilentlyContinue
+if ($zoxideCmd) {
+    Invoke-CachedInit -Name 'zoxide' -CacheKey (Get-BinaryCacheKey $zoxideCmd.Source) -Generator { zoxide init powershell }
 }
 
 # --- Listado con iconos y estado de git (eza reemplaza a ls) ---
@@ -23,8 +64,9 @@ if (Get-Module -ListAvailable PSFzf) {
 }
 
 # --- Carapace: autocompletado real (subcomandos y flags, no solo archivos) para git/gh/docker/pnpm y cientos más ---
-if (Get-Command carapace -ErrorAction SilentlyContinue) {
-    carapace _carapace | Out-String | Invoke-Expression
+$carapaceCmd = Get-Command carapace -ErrorAction SilentlyContinue
+if ($carapaceCmd) {
+    Invoke-CachedInit -Name 'carapace' -CacheKey (Get-BinaryCacheKey $carapaceCmd.Source) -Generator { carapace _carapace }
 }
 
 # --- PSReadLine: autocompletado predictivo + colores a juego con Tokyo Night ---
