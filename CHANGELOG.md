@@ -7,6 +7,19 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-08-19
+
+### Agregado
+- Autocompletado real de subcomandos y flags (no solo nombres de archivo) para git/gh/docker/pnpm y cientos de CLIs más, vía [Carapace](https://github.com/carapace-sh/carapace)
+- Perfil "PowerShell (Grabación)" en Windows Terminal: mismo tema Tokyo Night pero sin acrylic/transparencia y con fuente más grande, para grabar video sin artefactos de blur ni texto ilegible, sin tocar el perfil de uso diario
+
+### Cambiado
+- El profile de PowerShell ahora cachea a disco los scripts de inicialización de oh-my-posh, zoxide y carapace, evitando spawnear un proceso externo en cada apertura de terminal
+- La carga de PSFzf ya no escanea todo el `PSModulePath` en disco antes de importar el módulo
+
+### Documentación
+- El README ahora muestra una captura de pantalla real del prompt en vez de un bloque de texto ASCII
+
 ## [1.0.3] - 2026-07-10
 
 ### Corregido
@@ -41,7 +54,8 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Documentación
 - Todo el repositorio traducido al español para la comunidad hispana
 
-[Unreleased]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.0.0...v1.0.1
