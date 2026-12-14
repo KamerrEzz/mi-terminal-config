@@ -9,6 +9,7 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Cambiado
 - Terminal-Icons, PSFzf y Carapace se cargan en el primer momento ocioso de la terminal en vez de durante el arranque, así el prompt aparece sin esperarlos
+- La cache de inicialización ahora guarda también las rutas resueltas de oh-my-posh, zoxide, eza, fastfetch y carapace (sin recorrer el `PATH` en cada arranque) y el prompt secundario de oh-my-posh ya calculado. Se invalida sola cuando cambia la fecha del binario o del tema; `Update-ShellCache` la borra a mano
 
 ### Corregido
 - El init cacheado de oh-my-posh fijaba el mismo `POSH_SESSION_ID` para todas las terminales; ahora se genera uno nuevo en cada sesión

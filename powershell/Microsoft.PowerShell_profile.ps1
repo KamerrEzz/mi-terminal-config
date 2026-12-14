@@ -1,59 +1,75 @@
 # --- Cache de inicialización de herramientas externas ---
-# oh-my-posh/zoxide/carapace generan su script de init spawneando un proceso
-# en cada apertura de terminal. Lo cacheamos a disco y solo lo regeneramos
-# cuando cambia la versión de la herramienta (o, para oh-my-posh, el tema).
-function Invoke-CachedInit {
-    param(
-        [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][string]$CacheKey,
-        [Parameter(Mandatory)][scriptblock]$Generator
-    )
-    $cacheDir = Join-Path $env:LOCALAPPDATA 'mi-terminal-config\cache'
-    if (-not (Test-Path $cacheDir)) {
-        New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null
-    }
-    $scriptFile = Join-Path $cacheDir "$Name.ps1"
-    $keyFile = Join-Path $cacheDir "$Name.key"
+# Lanzar oh-my-posh/zoxide/carapace (o resolverlos con Get-Command, que recorre todo
+# el PATH) en cada apertura de terminal es lo que más tarda. Se guarda a disco el
+# script generado junto con sus dependencias (binario, tema) y solo se regenera
+# cuando alguna cambia de fecha. Si algo queda raro tras actualizar una
+# herramienta: Update-ShellCache y reabrir la terminal.
+$InitCacheDir = Join-Path $env:LOCALAPPDATA 'mi-terminal-config\cache'
 
-    $cachedKey = if (Test-Path $keyFile) { Get-Content $keyFile -Raw } else { $null }
-    if ($cachedKey -ne $CacheKey -or -not (Test-Path $scriptFile)) {
-        & $Generator | Out-String | Set-Content -Path $scriptFile -Encoding utf8NoBOM
-        Set-Content -Path $keyFile -Value $CacheKey -Encoding utf8NoBOM
+function Test-InitCache([string]$CacheFile) {
+    $depsFile = "$CacheFile.deps"
+    if (-not (Test-Path $CacheFile) -or -not (Test-Path $depsFile)) { return $false }
+    foreach ($line in [IO.File]::ReadAllLines($depsFile)) {
+        $path, $ticks = $line -split '\|', 2
+        if (-not (Test-Path $path)) { return $false }
+        if ([string](Get-Item $path).LastWriteTimeUtc.Ticks -ne $ticks) { return $false }
     }
-
-    Invoke-Expression (Get-Content $scriptFile -Raw)
+    return $true
 }
 
-# Clave de cache a partir de la fecha de modificación + tamaño del binario:
-# una lectura de sistema de archivos, no un "--version" que spawnea un proceso
-# en cada arranque (eso volvería a pagar el costo que la cache buscaba evitar).
-function Get-BinaryCacheKey {
-    param([Parameter(Mandatory)][string]$Path)
-    $item = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
-    if ($item) { "$($item.LastWriteTimeUtc.Ticks)|$($item.Length)" } else { $Path }
+function Save-InitCache([string]$CacheFile, [string]$Content, [string[]]$Dependencies) {
+    New-Item -ItemType Directory -Path (Split-Path $CacheFile) -Force | Out-Null
+    Set-Content -Path $CacheFile -Value $Content -Encoding utf8NoBOM
+    $Dependencies | Where-Object { $_ -and (Test-Path $_) } |
+        ForEach-Object { "$_|$((Get-Item $_).LastWriteTimeUtc.Ticks)" } |
+        Set-Content -Path "$CacheFile.deps" -Encoding utf8NoBOM
+}
+
+function Update-ShellCache { Remove-Item $InitCacheDir -Recurse -Force -ErrorAction SilentlyContinue }
+
+function Get-CachedToolPath([string]$Name) {
+    $cacheFile = Join-Path $InitCacheDir "$Name.path"
+    if (Test-InitCache $cacheFile) { return [IO.File]::ReadAllText($cacheFile).Trim() }
+    $exe = (Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if ($exe) { Save-InitCache $cacheFile $exe @($exe) }
+    return $exe
 }
 
 # --- Prompt (Oh My Posh, tema Tokyo Night custom con soporte pnpm/node/git) ---
-$ompCmd = Get-Command oh-my-posh -ErrorAction SilentlyContinue
-if ($ompCmd) {
-    $ompConfig = Join-Path $PSScriptRoot 'tokyonight-custom.omp.json'
-    # El sufijo "session-id" invalida caches generadas antes de corregir el POSH_SESSION_ID fijo.
-    $ompKey = "$(Get-BinaryCacheKey $ompCmd.Source)|$((Get-Item $ompConfig).LastWriteTimeUtc.Ticks)|session-id"
-    Invoke-CachedInit -Name 'oh-my-posh' -CacheKey $ompKey -Generator {
-        # oh-my-posh emite un POSH_SESSION_ID literal: cacheado tal cual, todas las terminales
-        # compartirían la misma sesión. Se reemplaza por un GUID generado en cada carga.
-        (oh-my-posh init pwsh --config $ompConfig | Out-String) -replace '\$env:POSH_SESSION_ID = "[^"]+"', '$env:POSH_SESSION_ID = [guid]::NewGuid().ToString()'
+$ompConfig = Join-Path $PSScriptRoot 'tokyonight-custom.omp.json'
+$ompCache = Join-Path $InitCacheDir 'oh-my-posh.ps1'
+if (-not (Test-InitCache $ompCache) -and (Get-CachedToolPath oh-my-posh)) {
+    $ompInit = oh-my-posh init pwsh --config $ompConfig | Out-String
+    # oh-my-posh emite un POSH_SESSION_ID literal: cacheado tal cual, todas las terminales
+    # compartirían la misma sesión. Se reemplaza por un GUID generado en cada carga.
+    $ompInit = $ompInit -replace '\$env:POSH_SESSION_ID = "[^"]+"', '$env:POSH_SESSION_ID = [guid]::NewGuid().ToString()'
+    $patchedInitPath = $null
+    $ompInitScript = [regex]::Matches($ompInit, "'([^']+\.ps1)'") | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+    if ($ompInitScript) {
+        # El init de oh-my-posh ejecuta "print secondary" al cargar (~130 ms por lanzar el exe vía el alias de la Store).
+        # El prompt secundario solo depende del tema, así que se precalcula y se inyecta como texto.
+        # Si una versión futura cambia esa línea, el Replace no encuentra nada y queda el init original.
+        $secondaryCall = '(Invoke-Utf8Posh @("print", "secondary", "--shell=$script:ShellName")) -join "`n"'
+        $secondary = (oh-my-posh print secondary --shell=pwsh --config $ompConfig) -join "`n"
+        $patchedInit = [IO.File]::ReadAllText($ompInitScript).Replace($secondaryCall, "'$($secondary.Replace("'", "''"))'")
+        $patchedInitPath = Join-Path $InitCacheDir 'oh-my-posh-init.ps1'
+        Save-InitCache $patchedInitPath $patchedInit @()
+        $ompInit = $ompInit.Replace("'$ompInitScript'", "'$patchedInitPath'")
     }
+    Save-InitCache $ompCache $ompInit @($ompConfig, $ompInitScript, $patchedInitPath)
 }
+if (Test-Path $ompCache) { . $ompCache }
 
 # --- Navegación inteligente entre carpetas (zoxide: "z <parte-del-nombre>") ---
-$zoxideCmd = Get-Command zoxide -ErrorAction SilentlyContinue
-if ($zoxideCmd) {
-    Invoke-CachedInit -Name 'zoxide' -CacheKey (Get-BinaryCacheKey $zoxideCmd.Source) -Generator { zoxide init powershell }
+$zoxideCache = Join-Path $InitCacheDir 'zoxide.ps1'
+if (-not (Test-InitCache $zoxideCache)) {
+    $zoxideExe = Get-CachedToolPath zoxide
+    if ($zoxideExe) { Save-InitCache $zoxideCache (zoxide init powershell | Out-String) @($zoxideExe) }
 }
+if (Test-Path $zoxideCache) { . $zoxideCache }
 
 # --- Listado con iconos y estado de git (eza reemplaza a ls) ---
-if (Get-Command eza -ErrorAction SilentlyContinue) {
+if (Get-CachedToolPath eza) {
     Remove-Item alias:ls -Force -ErrorAction SilentlyContinue
     function ls { eza --icons --group-directories-first @args }
     function ll { eza -l --icons --git --group-directories-first @args }
@@ -70,10 +86,12 @@ Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -Act
     if (Import-Module PSFzf -Global -PassThru -ErrorAction SilentlyContinue) {
         Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
     }
-    $carapaceCmd = Get-Command carapace -ErrorAction SilentlyContinue
-    if ($carapaceCmd) {
-        Invoke-CachedInit -Name 'carapace' -CacheKey (Get-BinaryCacheKey $carapaceCmd.Source) -Generator { carapace _carapace }
+    $carapaceCache = Join-Path $InitCacheDir 'carapace.ps1'
+    if (-not (Test-InitCache $carapaceCache)) {
+        $carapaceExe = Get-CachedToolPath carapace
+        if ($carapaceExe) { Save-InitCache $carapaceCache (carapace _carapace | Out-String) @($carapaceExe) }
     }
+    if (Test-Path $carapaceCache) { . $carapaceCache }
 } | Out-Null
 
 # --- PSReadLine: autocompletado predictivo + colores a juego con Tokyo Night ---
@@ -109,6 +127,6 @@ function gl { git log --oneline --graph --decorate @args }
 function gco { git checkout @args }
 
 # --- Banner de sistema al abrir una terminal interactiva en Windows Terminal ---
-if ($env:WT_SESSION -and $Host.Name -eq 'ConsoleHost' -and (Get-Command fastfetch -ErrorAction SilentlyContinue)) {
+if ($env:WT_SESSION -and $Host.Name -eq 'ConsoleHost' -and (Get-CachedToolPath fastfetch)) {
     fastfetch --config (Join-Path $PSScriptRoot 'fastfetch.jsonc')
 }
