@@ -7,6 +7,12 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Agregado
+- Comando `Clear-Hist` para borrar el historial de PSReadLine, tanto el archivo en disco como el de la sesión actual
+
+### Documentación
+- El README documenta `Clear-Hist` y `Update-ShellCache` en una nueva sección de mantenimiento
+
 ## [1.1.1] - 2026-12-13
 
 ### Cambiado

@@ -70,6 +70,13 @@ qué hace.
 | `gl` | `git log --oneline --graph --decorate` | Historial compacto, con gráfico de ramas |
 | `gco` | `git checkout` | Cambia de rama o descarta cambios en un archivo |
 
+### Mantenimiento
+
+| Comando | Qué hace |
+|---|---|
+| `Clear-Hist` | Borra el historial de comandos, tanto el guardado en disco como el de la sesión actual (útil si pegaste un token o una contraseña) |
+| `Update-ShellCache` | Borra la caché de arranque del profile. Usalo si algo se ve raro después de actualizar oh-my-posh, zoxide u otra herramienta, y reabrí la terminal |
+
 ¿Preferís tus propios alias o no usás pnpm? Están definidos al final de
 `powershell/Microsoft.PowerShell_profile.ps1` — borralos o cambialos como
 quieras, no dependen de nada más del setup.

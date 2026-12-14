@@ -126,6 +126,12 @@ function gp { git push @args }
 function gl { git log --oneline --graph --decorate @args }
 function gco { git checkout @args }
 
+# --- Limpieza del historial de PSReadLine (archivo en disco + sesión actual) ---
+function Clear-Hist {
+    Clear-Content (Get-PSReadLineOption).HistorySavePath
+    [Microsoft.PowerShell.PSConsoleReadLine]::ClearHistory()
+}
+
 # --- Banner de sistema al abrir una terminal interactiva en Windows Terminal ---
 if ($env:WT_SESSION -and $Host.Name -eq 'ConsoleHost' -and (Get-CachedToolPath fastfetch)) {
     fastfetch --config (Join-Path $PSScriptRoot 'fastfetch.jsonc')
