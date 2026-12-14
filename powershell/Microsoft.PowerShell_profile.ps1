@@ -37,8 +37,13 @@ function Get-BinaryCacheKey {
 $ompCmd = Get-Command oh-my-posh -ErrorAction SilentlyContinue
 if ($ompCmd) {
     $ompConfig = Join-Path $PSScriptRoot 'tokyonight-custom.omp.json'
-    $ompKey = "$(Get-BinaryCacheKey $ompCmd.Source)|$((Get-Item $ompConfig).LastWriteTimeUtc.Ticks)"
-    Invoke-CachedInit -Name 'oh-my-posh' -CacheKey $ompKey -Generator { oh-my-posh init pwsh --config $ompConfig }
+    # El sufijo "session-id" invalida caches generadas antes de corregir el POSH_SESSION_ID fijo.
+    $ompKey = "$(Get-BinaryCacheKey $ompCmd.Source)|$((Get-Item $ompConfig).LastWriteTimeUtc.Ticks)|session-id"
+    Invoke-CachedInit -Name 'oh-my-posh' -CacheKey $ompKey -Generator {
+        # oh-my-posh emite un POSH_SESSION_ID literal: cacheado tal cual, todas las terminales
+        # compartirían la misma sesión. Se reemplaza por un GUID generado en cada carga.
+        (oh-my-posh init pwsh --config $ompConfig | Out-String) -replace '\$env:POSH_SESSION_ID = "[^"]+"', '$env:POSH_SESSION_ID = [guid]::NewGuid().ToString()'
+    }
 }
 
 # --- Navegación inteligente entre carpetas (zoxide: "z <parte-del-nombre>") ---

@@ -7,6 +7,9 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Corregido
+- El init cacheado de oh-my-posh fijaba el mismo `POSH_SESSION_ID` para todas las terminales; ahora se genera uno nuevo en cada sesión
+
 ## [1.1.0] - 2026-08-19
 
 ### Agregado
