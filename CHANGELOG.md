@@ -7,6 +7,9 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Cambiado
+- Terminal-Icons, PSFzf y Carapace se cargan en el primer momento ocioso de la terminal en vez de durante el arranque, así el prompt aparece sin esperarlos
+
 ### Corregido
 - El init cacheado de oh-my-posh fijaba el mismo `POSH_SESSION_ID` para todas las terminales; ahora se genera uno nuevo en cada sesión
 

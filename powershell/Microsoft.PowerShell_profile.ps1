@@ -60,22 +60,21 @@ if (Get-Command eza -ErrorAction SilentlyContinue) {
     function la { eza -la --icons --git --group-directories-first @args }
     function lt { eza --tree --icons --level=2 @args }
 }
-Import-Module Terminal-Icons -ErrorAction SilentlyContinue
 
-# --- Búsqueda difusa: Ctrl+T busca archivos, Ctrl+R busca en el historial ---
-# Se intenta importar directo: Get-Module -ListAvailable escanea TODO el
-# PSModulePath en disco solo para chequear existencia, mucho más caro que
-# dejar que Import-Module resuelva el módulo puntual y falle en silencio.
-Import-Module PSFzf -ErrorAction SilentlyContinue
-if (Get-Module PSFzf) {
-    Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
-}
-
-# --- Carapace: autocompletado real (subcomandos y flags, no solo archivos) para git/gh/docker/pnpm y cientos más ---
-$carapaceCmd = Get-Command carapace -ErrorAction SilentlyContinue
-if ($carapaceCmd) {
-    Invoke-CachedInit -Name 'carapace' -CacheKey (Get-BinaryCacheKey $carapaceCmd.Source) -Generator { carapace _carapace }
-}
+# --- Carga diferida: Terminal-Icons, PSFzf (Ctrl+T archivos, Ctrl+R historial) y Carapace ---
+# Son lo más lento del profile (~2 s en frío) y no hacen falta para mostrar el prompt:
+# se cargan en el primer momento ocioso, cuando la terminal ya responde.
+# Se importa PSFzf directo: Get-Module -ListAvailable escanea TODO el PSModulePath en disco.
+Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -Action {
+    Import-Module Terminal-Icons -Global -ErrorAction SilentlyContinue
+    if (Import-Module PSFzf -Global -PassThru -ErrorAction SilentlyContinue) {
+        Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
+    }
+    $carapaceCmd = Get-Command carapace -ErrorAction SilentlyContinue
+    if ($carapaceCmd) {
+        Invoke-CachedInit -Name 'carapace' -CacheKey (Get-BinaryCacheKey $carapaceCmd.Source) -Generator { carapace _carapace }
+    }
+} | Out-Null
 
 # --- PSReadLine: autocompletado predictivo + colores a juego con Tokyo Night ---
 try {
