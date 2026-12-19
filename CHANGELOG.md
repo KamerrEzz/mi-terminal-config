@@ -7,6 +7,8 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-18
+
 ### Corregido
 - El profile ya no falla con "fastfetch is not recognized" cuando una herramienta cacheada sigue instalada pero su carpeta salió del `PATH`: ahora la omite, igual que si no estuviera instalada
 
@@ -74,7 +76,8 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Documentación
 - Todo el repositorio traducido al español para la comunidad hispana
 
-[Unreleased]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/KamerrEzz/mi-terminal-config/compare/v1.0.3...v1.1.0
