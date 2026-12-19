@@ -7,6 +7,9 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Corregido
+- El profile ya no falla con "fastfetch is not recognized" cuando una herramienta cacheada sigue instalada pero su carpeta salió del `PATH`: ahora la omite, igual que si no estuviera instalada
+
 ## [1.2.0] - 2026-12-13
 
 ### Agregado

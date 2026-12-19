@@ -29,7 +29,13 @@ function Update-ShellCache { Remove-Item $InitCacheDir -Recurse -Force -ErrorAct
 
 function Get-CachedToolPath([string]$Name) {
     $cacheFile = Join-Path $InitCacheDir "$Name.path"
-    if (Test-InitCache $cacheFile) { return [IO.File]::ReadAllText($cacheFile).Trim() }
+    if (Test-InitCache $cacheFile) {
+        $cachedExe = [IO.File]::ReadAllText($cacheFile).Trim()
+        # Las herramientas se invocan por nombre: que el binario exista en disco no alcanza
+        # si su carpeta salió del PATH (por ejemplo, un instalador que lo sobrescribe).
+        $pathDirs = $env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }
+        if ($pathDirs -contains (Split-Path $cachedExe)) { return $cachedExe }
+    }
     $exe = (Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if ($exe) { Save-InitCache $cacheFile $exe @($exe) }
     return $exe
@@ -38,7 +44,8 @@ function Get-CachedToolPath([string]$Name) {
 # --- Prompt (Oh My Posh, tema Tokyo Night custom con soporte pnpm/node/git) ---
 $ompConfig = Join-Path $PSScriptRoot 'tokyonight-custom.omp.json'
 $ompCache = Join-Path $InitCacheDir 'oh-my-posh.ps1'
-if (-not (Test-InitCache $ompCache) -and (Get-CachedToolPath oh-my-posh)) {
+$ompExe = Get-CachedToolPath oh-my-posh
+if ($ompExe -and -not (Test-InitCache $ompCache)) {
     $ompInit = oh-my-posh init pwsh --config $ompConfig | Out-String
     # oh-my-posh emite un POSH_SESSION_ID literal: cacheado tal cual, todas las terminales
     # compartirían la misma sesión. Se reemplaza por un GUID generado en cada carga.
@@ -58,15 +65,15 @@ if (-not (Test-InitCache $ompCache) -and (Get-CachedToolPath oh-my-posh)) {
     }
     Save-InitCache $ompCache $ompInit @($ompConfig, $ompInitScript, $patchedInitPath)
 }
-if (Test-Path $ompCache) { . $ompCache }
+if ($ompExe -and (Test-Path $ompCache)) { . $ompCache }
 
 # --- Navegación inteligente entre carpetas (zoxide: "z <parte-del-nombre>") ---
 $zoxideCache = Join-Path $InitCacheDir 'zoxide.ps1'
-if (-not (Test-InitCache $zoxideCache)) {
-    $zoxideExe = Get-CachedToolPath zoxide
-    if ($zoxideExe) { Save-InitCache $zoxideCache (zoxide init powershell | Out-String) @($zoxideExe) }
+$zoxideExe = Get-CachedToolPath zoxide
+if ($zoxideExe -and -not (Test-InitCache $zoxideCache)) {
+    Save-InitCache $zoxideCache (zoxide init powershell | Out-String) @($zoxideExe)
 }
-if (Test-Path $zoxideCache) { . $zoxideCache }
+if ($zoxideExe -and (Test-Path $zoxideCache)) { . $zoxideCache }
 
 # --- Listado con iconos y estado de git (eza reemplaza a ls) ---
 if (Get-CachedToolPath eza) {
@@ -87,11 +94,11 @@ Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -Act
         Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
     }
     $carapaceCache = Join-Path $InitCacheDir 'carapace.ps1'
-    if (-not (Test-InitCache $carapaceCache)) {
-        $carapaceExe = Get-CachedToolPath carapace
-        if ($carapaceExe) { Save-InitCache $carapaceCache (carapace _carapace | Out-String) @($carapaceExe) }
+    $carapaceExe = Get-CachedToolPath carapace
+    if ($carapaceExe -and -not (Test-InitCache $carapaceCache)) {
+        Save-InitCache $carapaceCache (carapace _carapace | Out-String) @($carapaceExe)
     }
-    if (Test-Path $carapaceCache) { . $carapaceCache }
+    if ($carapaceExe -and (Test-Path $carapaceCache)) { . $carapaceCache }
 } | Out-Null
 
 # --- PSReadLine: autocompletado predictivo + colores a juego con Tokyo Night ---
